@@ -29,6 +29,8 @@
     <string name="lbl_specials">Dodatki</string>
     <string name="lbl_chapters">Rozdziały</string>
     <string name="lbl_cast_crew">Obsada</string>
+    <string name="lbl_cast">Obsada</string>
+    <string name="lbl_crew">Twórcy</string>
     <string name="msg_unable_to_cancel">Nie można anulować nagrywania</string>
     <string name="msg_recording_cancelled">Anulowano nagrywanie</string>
     <string name="msg_unable_to_create_recording">Nie można nagrać</string>

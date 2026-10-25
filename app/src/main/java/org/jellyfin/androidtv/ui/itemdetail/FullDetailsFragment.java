@@ -100,6 +100,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import kotlin.Lazy;
@@ -595,9 +596,43 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
         row.Retrieve();
     }
 
+    /** The credits describing who made an item, as opposed to the people who appear in it. */
+    private static final Set<PersonKind> CREW_TYPES = Set.of(
+            PersonKind.DIRECTOR,
+            PersonKind.WRITER,
+            PersonKind.PRODUCER,
+            PersonKind.COMPOSER,
+            PersonKind.CREATOR,
+            PersonKind.AUTHOR
+    );
+
+    /**
+     * Splits the credits of an item into the people who appear in it ([crew] false) and the people
+     * who made it ([crew] true).
+     */
+    private static List<BaseItemPerson> peopleByRole(List<BaseItemPerson> people, boolean crew) {
+        List<BaseItemPerson> result = new ArrayList<>();
+        if (people == null) return result;
+
+        for (BaseItemPerson person : people) {
+            boolean isCrew = person.getType() != null && CREW_TYPES.contains(person.getType());
+            if (isCrew == crew) result.add(person);
+        }
+
+        return result;
+    }
+
+    /** Adds the crew row of the item, when it has any credits beyond the cast. */
+    private void addCrewRow(MutableObjectAdapter<Row> adapter, int index) {
+        List<BaseItemPerson> crew = peopleByRole(mBaseItem.getPeople(), true);
+        if (crew.isEmpty()) return;
+
+        ItemRowAdapter crewAdapter = new ItemRowAdapter(crew, requireContext(), new CardPresenter(true, 130), adapter);
+        addItemRow(adapter, crewAdapter, index, getString(R.string.lbl_crew));
+    }
+
     protected void addAdditionalRows(MutableObjectAdapter<Row> adapter) {
         Timber.d("Item type: %s", mBaseItem.getType().toString());
-
         if (mSeriesTimerInfo != null) {
             TvManager.getScheduleRowsAsync(this, mSeriesTimerInfo.getId(), new CardPresenter(true), adapter);
             return;
@@ -612,11 +647,13 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                     addItemRow(adapter, additionalPartsAdapter, 0, getString(R.string.lbl_additional_parts));
                 }
 
-                //Cast/Crew
-                if (mBaseItem.getPeople() != null && !mBaseItem.getPeople().isEmpty()) {
-                    ItemRowAdapter castAdapter = new ItemRowAdapter(mBaseItem.getPeople(), requireContext(), new CardPresenter(true, 130), adapter);
-                    addItemRow(adapter, castAdapter, 1, getString(R.string.lbl_cast_crew));
+                //Cast
+                List<BaseItemPerson> movieCast = peopleByRole(mBaseItem.getPeople(), false);
+                if (!movieCast.isEmpty()) {
+                    ItemRowAdapter castAdapter = new ItemRowAdapter(movieCast, requireContext(), new CardPresenter(true, 130), adapter);
+                    addItemRow(adapter, castAdapter, 1, getString(R.string.lbl_cast));
                 }
+                addCrewRow(adapter, 6);
 
                 //Specials
                 if (mBaseItem.getSpecialFeatureCount() != null && mBaseItem.getSpecialFeatureCount() > 0) {
@@ -643,11 +680,13 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                 break;
             case TRAILER:
 
-                //Cast/Crew
-                if (mBaseItem.getPeople() != null && !mBaseItem.getPeople().isEmpty()) {
-                    ItemRowAdapter castAdapter = new ItemRowAdapter(mBaseItem.getPeople(), requireContext(), new CardPresenter(true, 130), adapter);
-                    addItemRow(adapter, castAdapter, 0, getString(R.string.lbl_cast_crew));
+                //Cast
+                List<BaseItemPerson> trailerCast = peopleByRole(mBaseItem.getPeople(), false);
+                if (!trailerCast.isEmpty()) {
+                    ItemRowAdapter castAdapter = new ItemRowAdapter(trailerCast, requireContext(), new CardPresenter(true, 130), adapter);
+                    addItemRow(adapter, castAdapter, 0, getString(R.string.lbl_cast));
                 }
+                addCrewRow(adapter, 1);
 
                 //Similar
                 ItemRowAdapter similarTrailerAdapter = new ItemRowAdapter(requireContext(), BrowsingUtils.createSimilarItemsRequest(mBaseItem.getId()), QueryType.SimilarMovies, new CardPresenter(), adapter);
@@ -685,10 +724,13 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                 ItemRowAdapter upcomingAdapter = new ItemRowAdapter(requireContext(), BrowsingUtils.createUpcomingEpisodesRequest(mBaseItem.getId()), new CardPresenter(), adapter);
                 addItemRow(adapter, upcomingAdapter, 2, getString(R.string.lbl_upcoming));
 
-                if (mBaseItem.getPeople() != null && !mBaseItem.getPeople().isEmpty()) {
-                    ItemRowAdapter seriesCastAdapter = new ItemRowAdapter(mBaseItem.getPeople(), requireContext(), new CardPresenter(true, 130), adapter);
-                    addItemRow(adapter, seriesCastAdapter, 3, getString(R.string.lbl_cast_crew));
+                //Cast
+                List<BaseItemPerson> seriesCast = peopleByRole(mBaseItem.getPeople(), false);
+                if (!seriesCast.isEmpty()) {
+                    ItemRowAdapter seriesCastAdapter = new ItemRowAdapter(seriesCast, requireContext(), new CardPresenter(true, 130), adapter);
+                    addItemRow(adapter, seriesCastAdapter, 3, getString(R.string.lbl_cast));
                 }
+                addCrewRow(adapter, 5);
 
                 ItemRowAdapter similarAdapter = new ItemRowAdapter(requireContext(), BrowsingUtils.createSimilarItemsRequest(mBaseItem.getId()), QueryType.SimilarSeries, new CardPresenter(), adapter);
                 addItemRow(adapter, similarAdapter, 4, getString(R.string.lbl_more_like_this));
@@ -718,6 +760,8 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                         addItemRow(adapter, castAdapter, 0, getString(R.string.lbl_guest_stars));
                     }
                 }
+
+                addCrewRow(adapter, 2);
 
                 //Chapters
                 if (mBaseItem.getChapters() != null && !mBaseItem.getChapters().isEmpty()) {
