@@ -140,13 +140,13 @@ class DestinationFragmentView @JvmOverloads constructor(
 		// Create if there is no existing fragment
 		if (fragment == null) {
 			fragment = fragmentManager.fragmentFactory.instantiate(context.classLoader, entry.name.name).apply {
-				setInitialSavedState(entry.savedState)
 				// Arguments are set only here, while the fragment is still detached from any host.
 				// Calling setArguments() on a fragment that is already added after the state was saved
 				// throws "Fragment already added and state has been saved", which crashed the app when
 				// the player was closed while the activity was stopping. Existing entries keep the
 				// arguments they were created with.
 				arguments = entry.arguments
+				setInitialSavedState(entry.savedState)
 			}
 			entry.fragment = fragment
 		}

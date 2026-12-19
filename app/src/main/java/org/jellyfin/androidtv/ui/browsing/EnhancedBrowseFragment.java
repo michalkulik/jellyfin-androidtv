@@ -102,6 +102,7 @@ public class EnhancedBrowseFragment extends Fragment implements RowLoader, View.
 
     private Lazy<BackgroundService> backgroundService = inject(BackgroundService.class);
     private final Lazy<PreferencesRepository> preferencesRepository = inject(PreferencesRepository.class);
+    private boolean mShowLabels = false;
     private Lazy<MarkdownRenderer> markdownRenderer = inject(MarkdownRenderer.class);
     private final Lazy<CustomMessageRepository> customMessageRepository = inject(CustomMessageRepository.class);
     private final Lazy<NavigationRepository> navigationRepository = inject(NavigationRepository.class);
@@ -117,7 +118,20 @@ public class EnhancedBrowseFragment extends Fragment implements RowLoader, View.
         mRowsAdapter = new MutableObjectAdapter<Row>(new PositionableListRowPresenter());
 
         setupViews();
-        setupQueries(this);
+        if (mFolder != null && mFolder.getDisplayPreferencesId() != null) {
+            EnhancedBrowseFragmentHelperKt.loadLibraryPreferences(
+                    this,
+                    preferencesRepository.getValue(),
+                    mFolder.getDisplayPreferencesId(),
+                    libraryPreferences -> {
+                        mShowLabels = libraryPreferences.get(LibraryPreferences.Companion.getShowLabels());
+                        if (isAdded()) setupQueries(this);
+                    }
+            );
+        } else {
+            mShowLabels = false;
+            setupQueries(this);
+        }
     }
 
     @Nullable
@@ -131,7 +145,7 @@ public class EnhancedBrowseFragment extends Fragment implements RowLoader, View.
 
         // Inject the RowsSupportFragment in the results container
         if (getChildFragmentManager().findFragmentById(R.id.rowsFragment) == null) {
-            mRowsFragment = new RowsSupportFragment();
+            mRowsFragment = new AutoFocusRowsFragment();
             getChildFragmentManager()
                     .beginTransaction()
                     .replace(R.id.rowsFragment, mRowsFragment).commit();
@@ -161,17 +175,6 @@ public class EnhancedBrowseFragment extends Fragment implements RowLoader, View.
 
     protected void setupQueries(RowLoader rowLoader) {
         rowLoader.loadRows(mRows);
-    }
-
-    /**
-     * Whether card labels are enabled for the library that is being browsed.
-     */
-    private boolean getShowLabels() {
-        if (mFolder == null || mFolder.getDisplayPreferencesId() == null) return false;
-
-        LibraryPreferences libraryPreferences = preferencesRepository.getValue()
-                .getLibraryPreferences(mFolder.getDisplayPreferencesId());
-        return libraryPreferences.get(LibraryPreferences.Companion.getShowLabels());
     }
 
     protected void setupViews() {
@@ -239,7 +242,7 @@ public class EnhancedBrowseFragment extends Fragment implements RowLoader, View.
 
     public void loadRows(List<BrowseRowDef> rows) {
         mRowsAdapter = new MutableObjectAdapter<Row>(new PositionableListRowPresenter());
-        mCardPresenter = new CardPresenter(getShowLabels(), 140);
+        mCardPresenter = new CardPresenter(mShowLabels, 140);
         ClassPresenterSelector ps = new ClassPresenterSelector();
         ps.addClassPresenter(GridButtonBaseRowItem.class, new GridButtonPresenter(155, 140));
         ps.addClassPresenter(BaseRowItem.class, mCardPresenter);
